@@ -1,0 +1,55 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: payment-processor
+
+  datasource:
+    url: jdbc:mysql://localhost:3308/paystream_processor
+    username: paystream
+    password: paystream
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: payment-processor-group
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        # earliest means if the processor restarts it reads from the
+        # last committed offset — no messages skipped, no data loss
+        auto.offset.reset: earliest
+        # tell the deserializer which packages are trusted for JSON
+        spring.json.trusted.packages: "*"
+        # max records per poll — 10 is safe for a payment processor
+        # too high risks timeout before processing completes
+        max.poll.records: 10
+        # Tell the deserialiser to always use THIS class
+        # regardless of what the producer stamped on the message
+        spring.json.value.default.type: com.paystream.payment_processor.dto.PaymentEvent
+    listener:
+      # MANUAL_IMMEDIATE means we commit the offset only AFTER
+      # the DB write succeeds — if DB fails, message is retried
+      ack-mode: MANUAL_IMMEDIATE
+      # 6 threads matches 6 partitions — maximum parallelism
+      concurrency: 6
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics,info
+  endpoint:
+    health:
+      show-details: always

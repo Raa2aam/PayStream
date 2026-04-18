@@ -1,0 +1,57 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: payment-ingestor
+
+  datasource:
+    url: jdbc:mysql://localhost:3308/paystream_ingestor
+    username: paystream
+    password: paystream
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 30000
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+
+
+  kafka:
+    bootstrap-servers: localhost:9092
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      properties:
+        # acks=all means ALL broker replicas must confirm before we consider
+        # the message delivered — maximum durability, no message loss
+        acks: all
+        # enable.idempotence prevents duplicate messages if the producer
+        # retries after a network blip — requires acks=all
+        enable.idempotence: true
+        # linger.ms=5 waits 5ms to fill a batch before sending —
+        # small latency cost but much better throughput at high volume
+        linger.ms: 5
+        # snappy compression reduces network bandwidth by ~60%
+        # with very low CPU cost — ideal for JSON payloads
+        compression.type: snappy
+        # retry up to 3 times on transient failures
+        retries: 3
+        retry.backoff.ms: 1000
+        # Do NOT include Java class name in the message header
+        # This allows any consumer to deserialise without needing
+        # the exact same package name as the producer
+        spring.json.add.type.headers: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics,info
+  endpoint:
+    health:
+      show-details: always
